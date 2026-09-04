@@ -3,14 +3,54 @@
 @Глобально
 структура McpRequestInitParams
     знч protocolVersion: Строка
-    знч capabilities:    Соответствие<Строка, Строка>
+    знч capabilities:    Соответствие<Строка, McpInitCapabilities|Объект>
     знч clientInfo:      Info
+;
+
+@Глобально
+структура McpInitCapabilities
+    знч roots:       McpToolsCapability
+    знч sampling:    Соответствие<Строка, Строка>
+    знч elicitation: McpCapabilitiesElicitation
+    знч tasks:       McpTask
+    знч extensions:  Соответствие<Строка, Соответствие<Строка, Массив<Строка>>>
+;
+
+@Глобально
+структура McpCapabilitiesElicitation
+    знч form: Соответствие<Строка, Строка>
+    знч url:  Соответствие<Строка, Строка>
+
+;
+
+@Глобально
+структура McpTask
+    знч list:     Соответствие<Строка, Строка>
+    знч cancel:   Соответствие<Строка, Строка>
+    знч requests: McpRequest
+;
+
+@Глобально
+структура McpRequest
+    знч sampling:    McpRequestSampling
+    знч elicitation: McpRequestElicitation
+;
+
+@Глобально
+структура McpRequestSampling
+    знч createMessage: Соответствие<Строка, Строка>
+;
+
+@Глобально
+структура McpRequestElicitation
+    знч create: Соответствие<Строка, Строка>
 ;
 
 @Глобально
 структура McpRequestCallParams
     знч name:      Строка
     знч arguments: Соответствие<Строка, Строка>
+    знч _meta:     Соответствие<Строка, Строка>?
 ;
 
 @Глобально
@@ -61,13 +101,13 @@
 
 @Глобально
 структура PropertyDetails
-    знч myType:      Строка
+    знч inType:      Строка
     знч description: Строка
 ;
 
 @Глобально
 структура Schema
-    знч myType:               Строка
+    знч inType:               Строка
     знч additionalProperties: Булево = Ложь 
     пер properties:           Соответствие<Строка, PropertyDetails>
     пер required:             Массив<Строка>
@@ -75,7 +115,7 @@
 
 @Глобально
 структура ToolContent
-    знч myType: Строка
+    знч inType: Строка
     знч text:   Строка
 ;
 
