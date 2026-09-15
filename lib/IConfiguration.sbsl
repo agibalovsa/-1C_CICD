@@ -520,9 +520,9 @@
     @Глобально
     метод ПрочитатьВерсиюКонфигурации()
 
-        знч ФайлConfiguration = ПолучитьФайлConfiguration()
         Версия = ""
 
+        знч ФайлConfiguration = ПолучитьФайлConfiguration()
         если не ФайлConfiguration.Существует()
             возврат
         ;
