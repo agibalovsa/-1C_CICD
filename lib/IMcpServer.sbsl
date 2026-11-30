@@ -8,7 +8,7 @@
 структура McpServer
 
     обз знч ПараметрыПроекта:          IProjectProperties.ПараметрыПроекта
-    пер McpServerInfo:                 IMcpServerProperties.Info
+    пер McpServerInfo:                 IMcpServerProperties.McpInfo
     пер McpCapabilities:               IMcpServerProperties.McpCapabilities
     пер ToolsList:                     IMcpServerProperties.ToolsList
     пер ПараметрыЗаписиОтветаJSON:     НастройкиЗаписиОбъектовJson
@@ -24,7 +24,7 @@
         ПараметрыЗаписиОтветаJSON.РежимЗаписиТипа       = РежимЗаписиТипаJson.НеЗаписывать
         ПараметрыЗаписиОтветаJSON.ЭкранированиеСимволов = ЭкранированиеСимволовJson.СимволыВнеAscii
 
-        McpServerInfo   = новый IMcpServerProperties.Info("1c-ci-cd-mcp", "1.0.1")
+        McpServerInfo   = новый IMcpServerProperties.McpInfo("1c-ci-cd-mcp", "1.0.1")
         McpCapabilities = 
             новый IMcpServerProperties.McpCapabilities(новый IMcpServerProperties.McpToolsCapability())
 
@@ -73,7 +73,6 @@
     @Глобально
     метод Запустить()
 
-        пер ОтветСервера         = новый IMcpServerProperties.ResponseServer()
         пер Тело                 = ""
         пер ПротоколЗапросов     = новый Файл("D:\\logRequest.txt")
         пер ПотокЗаписиПротокола = ПротоколЗапросов.ОткрытьПотокЗаписи()
@@ -87,7 +86,7 @@
                 Тело = Консоль.СчитатьСтроку()
                 ПотокЗаписиПротокола.Записать("Запрос серверу:\н\н%{Тело}\н")
 
-                если Тело.Пусто() или Тело.Содержит("notifications")
+                если Тело.Пусто()
                     продолжить
                 ;
 
@@ -96,10 +95,22 @@
                     Тип<Соответствие<Строка, Объект>>
                 )
 
-                знч Метод  = ЗапросСоответствие.Получить("method")
+                знч Метод  = ЗапросСоответствие.ПолучитьИлиНеопределено("method") как Строка?
+                знч ИдЗапроса = ЗапросСоответствие.ПолучитьИлиНеопределено("id") как Строка|Число?
                 ПотокЗаписиПротокола.Записать("Метод:\н\н%{Метод.Представление()}\н")
+
+                если ИдЗапроса == Неопределено
+                    или Метод == Неопределено
+                    или Метод.НачинаетсяС("notifications/")
+                    продолжить
+                ;
+
                 пер result = Неопределено
-                если Метод == "initialize"
+                пер error: IMcpServerProperties.McpErrorInfo? = Неопределено
+    
+                если Метод == "ping"
+                    result = новый Соответствие<Строка, Строка>()
+                иначе если Метод == "initialize"
                     result = Initialize(
                         СериализацияJson.ПрочитатьОбъект(Тело, Тип<IMcpServerProperties.McpRequestInit>)
                     )
@@ -109,12 +120,24 @@
                     result = ВызватьTool(
                         СериализацияJson.ПрочитатьОбъект(Тело, Тип<IMcpServerProperties.McpRequestCall>)
                     )
+                иначе
+                    error = новый IMcpServerProperties.McpErrorInfo(
+                        code = -32601,
+                        message = "Method not found: %{Метод}"
+                    )
                 ;
                 ПотокЗаписиПротокола.Записать("Результат:\н\н%{result.Представление()}\н")
 
-                если result != Неопределено
+                если error != Неопределено
+                    знч ОтветСервера = новый IMcpServerProperties.McpErrorResponseServer()
                     ОтветСервера.jsonrpc = ЗапросСоответствие.Получить("jsonrpc") как Строка
-                    ОтветСервера.id      = ЗапросСоответствие.Получить("id") как Число
+                    ОтветСервера.id      = ИдЗапроса
+                    ОтветСервера.error   = error
+                    ВывестиОтвет(ОтветСервера, ПотокЗаписиПротокола)
+                иначе
+                    знч ОтветСервера = новый IMcpServerProperties.McpResponseServer()
+                    ОтветСервера.jsonrpc = ЗапросСоответствие.Получить("jsonrpc") как Строка
+                    ОтветСервера.id      = ИдЗапроса
                     ОтветСервера.result  = result
                     ВывестиОтвет(ОтветСервера, ПотокЗаписиПротокола)
                 ;
@@ -130,9 +153,9 @@
     ;
     
     @Глобально
-    метод Initialize(Запрос: IMcpServerProperties.McpRequestInit): IMcpServerProperties.Result
+    метод Initialize(Запрос: IMcpServerProperties.McpRequestInit): IMcpServerProperties.McpResult
 
-        возврат новый IMcpServerProperties.Result(
+        возврат новый IMcpServerProperties.McpResult(
             Запрос.params.protocolVersion,
             McpCapabilities,
             McpServerInfo
@@ -140,18 +163,11 @@
 
     ;
 
-    @Глобально
-    метод СформироватьОтвет(Запрос: неизвестно, result: Объект?): IMcpServerProperties.ResponseServer
-
-        возврат новый IMcpServerProperties.ResponseServer(Запрос.jsonrpc, Запрос.id, result)
-
-    ;
-
     @Локально
-    метод ВывестиОтвет(Ответ: IMcpServerProperties.ResponseServer, ПотокЗаписиПротокола: ПотокЗаписи)
+    метод ВывестиОтвет(Ответ: IMcpServerProperties.McpResponseServer|IMcpServerProperties.McpErrorResponseServer, ПотокЗаписиПротокола: ПотокЗаписи)
 
         пер ОтветСервераJSON = СериализацияJson.ЗаписатьОбъект(Ответ, ПараметрыЗаписиОтветаJSON)
-        ОтветСервераJSON     = ОтветСервераJSON.Заменить("inType", "type", Ложь)
+        ОтветСервераJSON     = ОтветСервераJSON.Заменить("\"inType\":", "\"type\":", Ложь)
         
         ПотокЗаписиПротокола.Записать("Ответ сервера\н\н%{ОтветСервераJSON}\н")
         Консоль.Записать(ОтветСервераJSON)
@@ -166,15 +182,12 @@
             ТипСхемы:       Строка = "object"
         )
 
-        пер Схема    = новый IMcpServerProperties.Schema(ТипСхемы)
-        пер required = новый Массив<Строка>()
-
+        пер Схема = новый IMcpServerProperties.Schema(ТипСхемы)
         если Аргументы != Неопределено
             для Аргумент из Аргументы
-                required.Добавить(Аргумент.Ключ)
+                Схема.required.Добавить(Аргумент.Ключ)
             ;
             Схема.properties = Аргументы
-            Схема.required   = [required.Соединить(",")]
         ;
 
         ToolsList.tools.Добавить(
@@ -215,10 +228,10 @@
     ;
 
     @Глобально
-    метод ВыполнитьКоманду(Действие: Строка, Аргументы: Соответствие<Строка, Строка>): IMcpServerProperties.CallToolResult
+    метод ВыполнитьКоманду(Действие: Строка, Аргументы: Соответствие<Строка, Строка>?): IMcpServerProperties.CallToolResult
 
         пер ПротоколВывода = ""
-        пер ДополнительныеПараметры = Аргументы.Значения().Соединить(",")
+        пер ДополнительныеПараметры = Аргументы == Неопределено ? "" : Аргументы.Значения().Соединить(",")
 
         если Действие == "get_conn_list"
             ПротоколВывода = ПолучитьКлючиИБ().Представление()
