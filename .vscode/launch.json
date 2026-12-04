@@ -1,0 +1,21 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "1C:Enterprise.Element Script",
+            "type": "sbsl",
+            "request": "launch",
+            "scriptFile": "${file}",
+            "args": [
+                "-Режимы",
+                "init",
+                "-ПутьДоРепозитория",
+                ".",
+                "-Пауза",
+                "0",
+                "-ДопПараметры",
+                ""
+            ],
+        }
+    ]
+}
