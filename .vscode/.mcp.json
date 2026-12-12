@@ -1,0 +1,20 @@
+{
+	"mcpServers": {
+		"1c-ci-cd-mcp": {
+			"type": "stdio",
+			"command": "executor",
+			"args": [
+				"scripts/1c_cicd/main.sbsl",
+				"-Режимы",
+				"mcp",
+				"-ПутьДоРепозитория",
+				".",
+				"-Пауза",
+				"0"
+			],
+			"env": {
+				"ENCODING": "UTF-8"
+			}
+		}
+	}
+}
